@@ -30,3 +30,8 @@
   .section-head{flex-wrap:wrap}
   .price>p{min-height:0}
 }
+
+/* Header wordmark sizing: keep the logo clear and correctly proportioned on every screen. */
+.header .brand{display:flex;align-items:center;flex:0 0 auto;min-width:0}
+.header .brand img{display:block;width:260px!important;height:auto!important;max-width:100%;max-height:64px!important;object-fit:contain;object-position:left center}
+@media(max-width:620px){.header .brand img{width:205px!important;max-height:52px!important}}
