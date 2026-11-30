@@ -31,8 +31,12 @@
 
   if (!configured) { buildFilters(); return; }
   select("gallery", "select=*&enabled=is.true&order=sort_order,created_at").then((rows) => {
-    const shown = box.dataset.gallery === "home" ? rows.slice(0, 2) : rows;
-    box.replaceChildren(...(shown.length ? shown.map(item) : [el("p", { class: "empty", text: "Gallery photos are coming soon." })]));
+    // Preserve the shipped HTML gallery unless the database contains usable image URLs.
+    const usable = Array.isArray(rows) ? rows.filter((g) => imageUrl(g.before_url) || imageUrl(g.after_url)) : [];
+    if (usable.length) {
+      const shown = box.dataset.gallery === "home" ? usable.slice(0, 2) : usable;
+      box.replaceChildren(...shown.map(item));
+    }
     buildFilters();
   }).catch((e) => { console.warn("Gallery unavailable:", e.message); buildFilters(); });
 })();
