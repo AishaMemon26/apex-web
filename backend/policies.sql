@@ -75,9 +75,9 @@ drop policy if exists "admin write" on public.website_settings;
 create policy "public read" on public.website_settings for select to anon, authenticated using (true);
 create policy "admin write" on public.website_settings for all to authenticated using (public.is_admin()) with check (public.is_admin());
 
--- Storage: public-read image bucket, admin-only writes, raster images up to 5 MB.
+-- Storage: public-read image bucket, admin-only writes, raster images up to 15 MB.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('media', 'media', true, 5242880, array['image/jpeg','image/png','image/webp'])
+values ('media', 'media', true, 15728640, array['image/jpeg','image/png','image/webp'])
 on conflict (id) do update set public = excluded.public, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
 
 drop policy if exists "apex media admin read" on storage.objects;
