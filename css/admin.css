@@ -48,3 +48,12 @@ dialog .toast{position:static}
   .pair{grid-template-columns:minmax(0,1fr)}
   .toolbar input,.toolbar select{width:100%}
 }
+
+
+/* Image uploader: large, clear previews and an easy-to-use full-width picker. */
+.image-upload{display:grid;gap:12px;align-items:start;margin-top:8px}
+.image-upload input[type="file"]{display:block;width:100%;max-width:100%;min-height:48px;padding:10px 12px;border:1px dashed #8da3bd;border-radius:10px;background:#f7f9fc;color:var(--navy);font:inherit;cursor:pointer}
+.image-upload input[type="file"]::file-selector-button{margin-right:12px;padding:9px 14px;border:0;border-radius:7px;background:var(--navy);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+.image-upload .preview{display:block;width:auto;max-width:min(100%,420px);height:auto;max-height:260px;min-height:100px;object-fit:contain;object-position:left center;padding:8px;background:#f7f9fc;border:1px solid var(--line);border-radius:10px}
+.image-upload .preview[hidden]{display:none}
+@media(max-width:600px){.image-upload .preview{max-width:100%;max-height:220px}}
