@@ -2,8 +2,18 @@
 (() => {
   const { configured, el, imageUrl, services, servicePage } = window.Apex;
   if (!configured) return;
+  const fallbackImages = {
+    "residential-cleaning": "https://i.ibb.co/MvtJTHC/service-residential.jpg",
+    "commercial-cleaning": "https://i.ibb.co/9HQVWZJG/service-commercial.jpg",
+    "move-in-move-out-cleaning": "https://i.ibb.co/rGcy0ZZp/service-move.jpg",
+    "post-construction-cleaning": "https://i.ibb.co/6RgcBbCG/service-post-construction.jpg",
+    "deep-cleaning": "https://i.ibb.co/zWzhc54X/service-deep.jpg",
+    "airbnb-cleaning": "https://i.ibb.co/QFFtFkRV/service-airbnb.jpg",
+    "janitorial-services": "https://i.ibb.co/Kc2GQwtm/service-janitorial.jpg",
+    "floor-care": "https://i.ibb.co/nFG72rH/service-floor-care.jpg"
+  };
   const image = (s, alt) => {
-    const src = imageUrl(s.image_url);
+    const src = imageUrl(s.image_url) || fallbackImages[s.slug] || "";
     return src ? el("img", { src, alt, loading: "lazy" }) : null;
   };
   const ticks = (items, extra = "") => el("ul", { class: `ticks ${extra}` }, (items || []).map((t) => el("li", { text: t })));
@@ -41,19 +51,25 @@
     part("description").textContent = s.description;
     part("inclusions").replaceChildren(...(s.inclusions || []).map((t) => el("li", { text: t })));
     const img = part("image");
-    const src = imageUrl(s.image_url);
-    img.hidden = !src;
-    if (src) { if (img.getAttribute("src") !== src) { img.removeAttribute("width"); img.removeAttribute("height"); img.src = src; } img.alt = s.title; }
+    const src = imageUrl(s.image_url) || fallbackImages[s.slug] || "";
+    if (src) {
+      img.hidden = false;
+      if (img.getAttribute("src") !== src) { img.removeAttribute("width"); img.removeAttribute("height"); img.src = src; }
+      img.alt = s.title;
+    }
     const quote = section.querySelector('a[href^="quote.html"]');
     if (quote) quote.href = `quote.html?service=${encodeURIComponent(s.slug)}`;
   }
 
   services().then((rows) => {
     const empty = () => el("p", { class: "empty", text: "No services are listed right now. Please contact us." });
-    document.querySelectorAll("[data-services]").forEach((box) => {
-      const make = box.dataset.services === "cards" ? cards : detail;
-      box.replaceChildren(...(rows.length ? make(rows) : [empty()]));
-    });
+    // Keep the HTML images visible if database rows are empty or incomplete.
+    if (Array.isArray(rows) && rows.length) {
+      document.querySelectorAll("[data-services]").forEach((box) => {
+        const make = box.dataset.services === "cards" ? cards : detail;
+        box.replaceChildren(...make(rows));
+      });
+    }
     document.querySelectorAll("[data-service-slug]").forEach((s) => single(s, rows));
     if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
   }).catch((e) => {
