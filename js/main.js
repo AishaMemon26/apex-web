@@ -34,7 +34,14 @@
       });
     }
     const logo = imageUrl(c.logo_url);
-    if (logo) $$("[data-logo]").forEach((i) => { if (i.getAttribute("src") !== logo) { i.removeAttribute("width"); i.removeAttribute("height"); i.src = logo; } });
+    if (logo) $("[data-logo]").forEach((i) => {
+      const fallback = i.getAttribute("src");
+      if (fallback !== logo) {
+        i.removeAttribute("width"); i.removeAttribute("height");
+        i.onerror = () => { i.onerror = null; if (fallback) i.src = fallback; };
+        i.src = logo;
+      }
+    });
 
     const ld = $('script[type="application/ld+json"]');
     if (ld) {
@@ -49,7 +56,11 @@
     text('[data-home="hero_description"]', h.hero_description);
     const hero = $("[data-home-image]");
     const src = imageUrl(h.hero_image);
-    if (hero && src && hero.getAttribute("src") !== src) hero.src = src;
+    if (hero && src && hero.getAttribute("src") !== src) {
+      const fallback = hero.getAttribute("src");
+      hero.onerror = () => { hero.onerror = null; if (fallback) hero.src = fallback; };
+      hero.src = src;
+    }
     if (Array.isArray(h.values)) {
       $$("[data-values]").forEach((list) => list.replaceChildren(...h.values.map((v) => el("li", {}, el("h3", { text: v.title }), el("p", { text: v.text })))));
     }
