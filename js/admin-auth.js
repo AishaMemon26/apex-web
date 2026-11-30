@@ -83,23 +83,33 @@
 
   // ---------- Images ----------
   async function upload(file, folder, keepPng = false) {
+    if (!file) throw new Error("Choose an image before saving.");
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) throw new Error("Use a JPG, PNG or WebP image.");
-    if (file.size > 15 * 1024 * 1024) throw new Error("Image is larger than 15 MB.");
-    // Re-encode in the browser: resizes large photos and drops camera metadata such as GPS.
-    const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
-    const canvas = el("canvas");
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    const type = keepPng && file.type !== "image/jpeg" ? "image/png" : "image/jpeg";
-    const ctx = canvas.getContext("2d");
-    if (type === "image/jpeg") { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height); }
-    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise((r) => canvas.toBlob(r, type, 0.85));
-    const path = `${folder}/${crypto.randomUUID()}.${type === "image/png" ? "png" : "jpg"}`;
-    const { error } = await sb.storage.from("media").upload(path, blob, { contentType: type, cacheControl: "31536000" });
-    if (error) throw new Error(`Upload failed: ${error.message}`);
-    return sb.storage.from("media").getPublicUrl(path).data.publicUrl;
+    if (!file.size || file.size > 15 * 1024 * 1024) throw new Error("Choose a valid image smaller than 15 MB.");
+    if (!sb) throw new Error("Storage is not connected. Check the Supabase configuration.");
+    // Re-encode in the browser: resize large photos and remove camera metadata such as GPS.
+    let bitmap;
+    try { bitmap = await createImageBitmap(file, { imageOrientation: "from-image" }); }
+    catch { throw new Error("This image could not be opened. Try exporting it as JPG, PNG or WebP."); }
+    try {
+      const scale = Math.min(1, 2000 / Math.max(bitmap.width, bitmap.height));
+      const canvas = el("canvas");
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const type = keepPng && file.type !== "image/jpeg" ? "image/png" : "image/jpeg";
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Your browser could not prepare this image. Please try another browser.");
+      if (type === "image/jpeg") { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, type, 0.9));
+      if (!blob) throw new Error("Image processing failed. Please try a smaller image.");
+      const path = `${folder}/${crypto.randomUUID()}.${type === "image/png" ? "png" : "jpg"}`;
+      const { error } = await sb.storage.from("media").upload(path, blob, { contentType: type, cacheControl: "31536000", upsert: false });
+      if (error) throw new Error(`Upload failed: ${error.message}`);
+      const publicUrl = sb.storage.from("media").getPublicUrl(path).data.publicUrl;
+      if (!publicUrl) throw new Error("The image uploaded, but Supabase did not return a public image URL.");
+      return publicUrl;
+    } finally { bitmap.close?.(); }
   }
 
   // Delete an uploaded file once nothing references it.
@@ -127,16 +137,32 @@
       input.value = f.type === "lines" ? (f.value || []).join("\n") : f.value || "";
       read = async () => (f.type === "lines" ? input.value.split("\n").map((s) => s.trim()).filter(Boolean) : input.value.trim());
     } else if (f.type === "image") {
-      input = el("input", { type: "file", id, accept: "image/jpeg,image/png,image/webp", required: f.required && !f.value });
+      input = el("input", { type: "file", id, class: "image-file-input", accept: "image/jpeg,image/png,image/webp", required: f.required && !f.value });
       const src = imageUrl(f.value, "../");
-      const preview = el("img", { class: "preview", alt: "Current image", src: src || false, hidden: !src });
+      const preview = el("img", { class: "preview", alt: "Image preview", src: src || false, hidden: !src });
       let current = f.value || "";
+      let previewObjectUrl = "";
       let remove = null;
       if (f.removable && f.value) remove = el("input", { type: "checkbox" });
-      input.addEventListener("change", () => { if (input.files[0]) { preview.src = URL.createObjectURL(input.files[0]); preview.hidden = false; } });
-      extra = el("div", {}, preview, remove ? el("label", { class: "check" }, remove, "Remove this image") : null);
+      input.addEventListener("change", () => {
+        if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
+        previewObjectUrl = "";
+        const file = input.files?.[0];
+        if (file) { previewObjectUrl = URL.createObjectURL(file); preview.src = previewObjectUrl; preview.hidden = false; }
+        else { preview.src = src || ""; preview.hidden = !src; }
+      });
+      extra = el("div", { class: "image-upload" }, input, preview, remove ? el("label", { class: "check" }, remove, "Remove this image") : null);
       read = async () => {
-        if (input.files[0]) { current = await upload(input.files[0], f.folder, f.keepPng); input.value = ""; input.required = false; return current; }
+        if (input.files?.[0]) {
+          current = await upload(input.files[0], f.folder, f.keepPng);
+          input.value = "";
+          input.required = false;
+          if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
+          previewObjectUrl = "";
+          preview.src = current;
+          preview.hidden = false;
+          return current;
+        }
         return remove?.checked ? "" : current;
       };
     } else if (f.type === "select") {
